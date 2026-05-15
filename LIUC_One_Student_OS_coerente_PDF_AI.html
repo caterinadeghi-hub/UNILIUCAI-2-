@@ -1,0 +1,1520 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>LIUC One - Student OS</title>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono&display=swap" rel="stylesheet">
+
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: linear-gradient(180deg, #f8fafc 0%, #eef4fb 100%);
+      color: #1e293b;
+      min-height: 100vh;
+      overflow-x: hidden;
+      touch-action: manipulation;
+    }
+
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    .page {
+      display: none;
+      padding-bottom: 120px;
+      animation: fadeUp 0.3s ease-out forwards;
+    }
+
+    .page.active { display: block; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .liuc-blue { background: linear-gradient(135deg, #003366, #004b8d); }
+    .liuc-text { color: #003366; }
+
+    .card {
+      background: rgba(255,255,255,0.96);
+      border-radius: 26px;
+      box-shadow: 0 18px 35px -20px rgba(15, 23, 42, 0.25);
+      border: 1px solid rgba(226,232,240,0.85);
+    }
+
+    .soft-card {
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+      border: 1px solid #e2e8f0;
+      border-radius: 24px;
+      box-shadow: 0 12px 30px -22px rgba(15,23,42,.35);
+    }
+
+    .nav-item {
+      color: #94a3b8;
+      transition: all 0.25s ease;
+    }
+
+    .nav-item.active {
+      color: #003366;
+      transform: translateY(-4px);
+    }
+
+    .nav-item.active .icon-wrapper {
+      background: #eaf4ff;
+      color: #003366;
+    }
+
+    .status-badge {
+      font-size: 0.68rem;
+      font-weight: 800;
+      padding: 5px 11px;
+      border-radius: 99px;
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+
+    #ai-popover {
+      display: none;
+      position: absolute;
+      z-index: 60;
+    }
+
+    ::selection {
+      background: rgba(99, 102, 241, 0.25);
+      color: #1e1b4b;
+    }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    .modal { display: none; }
+    .modal.show { display: flex; }
+
+    .aula-item {
+      cursor: pointer;
+      transition: all 0.2s ease;
+    }
+
+    .aula-item:hover,
+    .aula-item.selected {
+      transform: translateY(-2px);
+      border-color: #3b82f6;
+      box-shadow: 0 18px 40px -24px rgba(37,99,235,0.7);
+    }
+
+    .chip.active {
+      background: #003366;
+      color: white;
+      border-color: #003366;
+    }
+
+    .tab-btn.active {
+      background: #003366;
+      color: white;
+      border-color: #003366;
+    }
+
+    .study-tab { display: none; }
+    .study-tab.active { display: block; }
+
+    .drop-zone {
+      border: 2px dashed #cbd5e1;
+      background: linear-gradient(180deg, #ffffff, #f8fafc);
+      transition: all .2s ease;
+    }
+
+    .drop-zone.dragover {
+      border-color: #4f46e5;
+      background: #eef2ff;
+      transform: translateY(-2px);
+    }
+
+    .flashcard {
+      min-height: 190px;
+      perspective: 1000px;
+      cursor: pointer;
+    }
+
+    .flashcard-inner {
+      position: relative;
+      width: 100%;
+      min-height: 190px;
+      transform-style: preserve-3d;
+      transition: transform .45s ease;
+    }
+
+    .flashcard.flipped .flashcard-inner { transform: rotateY(180deg); }
+
+    .flashcard-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 24px;
+      border: 1px solid #e2e8f0;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      box-shadow: 0 18px 35px -24px rgba(15, 23, 42, 0.35);
+    }
+
+    .flashcard-front {
+      background: linear-gradient(135deg, #eef2ff, #ffffff);
+    }
+
+    .flashcard-back {
+      background: linear-gradient(135deg, #ecfeff, #ffffff);
+      transform: rotateY(180deg);
+    }
+
+    @media (max-width: 420px) {
+      main { padding-left: 14px; padding-right: 14px; }
+      header { border-bottom-left-radius: 28px; border-bottom-right-radius: 28px; }
+    }
+  </style>
+</head>
+
+<body class="min-h-screen antialiased">
+
+<header class="liuc-blue text-white p-5 sticky top-0 z-40 flex justify-between items-center rounded-b-[34px] shadow-xl shadow-blue-900/20">
+  <div>
+    <h1 class="text-xl font-extrabold tracking-tight flex items-center gap-1.5">
+      LIUC <span class="font-light opacity-90">One</span>
+      <span class="text-[9px] bg-indigo-500 text-white font-black px-1.5 py-0.5 rounded ml-1 tracking-widest uppercase">AI OS</span>
+    </h1>
+    <p class="text-[10px] opacity-75 font-bold uppercase tracking-widest mt-0.5" id="header-title">Dashboard</p>
+  </div>
+
+  <div class="flex items-center gap-3.5">
+    <button onclick="showToast('Nessuna nuova notifica')" class="bg-white/10 p-2.5 rounded-xl relative hover:bg-white/20 transition active:scale-95">
+      <i data-lucide="bell" class="w-5 h-5 text-white"></i>
+      <span class="absolute top-1.5 right-1.5 w-2 h-2 bg-orange-500 rounded-full border border-[#003366]"></span>
+    </button>
+
+    <button onclick="openProfile()" class="relative cursor-pointer active:scale-95 transition">
+      <img src="https://ui-avatars.com/api/?name=Alice+Cantisani&background=0ea5e9&color=fff&bold=true" class="w-10 h-10 rounded-xl border-2 border-white/20 shadow-inner" alt="Profilo">
+      <div class="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-green-500 border-2 border-[#003366] rounded-full"></div>
+    </button>
+  </div>
+</header>
+
+<main class="max-w-md mx-auto px-4 pt-6">
+
+<div id="home" class="page active space-y-5">
+
+  <section class="grid grid-cols-2 gap-4">
+    <div class="card p-4">
+      <div class="flex justify-between items-start">
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Tasse</p>
+        <span class="p-1 rounded-lg bg-green-50 text-green-600"><i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i></span>
+      </div>
+      <p class="text-sm font-extrabold text-slate-700 mt-2">Regolare</p>
+      <p class="text-[9px] text-slate-400">Nessuna pendenza</p>
+    </div>
+
+    <div class="card p-4">
+      <div class="flex justify-between items-start">
+        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Appelli</p>
+        <span class="p-1 rounded-lg bg-orange-50 text-orange-600"><i data-lucide="calendar" class="w-3.5 h-3.5"></i></span>
+      </div>
+      <p class="text-sm font-extrabold text-slate-700 mt-2">2 iscrizioni</p>
+      <p class="text-[9px] text-slate-400">Prossimo il 22 giugno</p>
+    </div>
+  </section>
+
+  <section class="relative overflow-hidden rounded-3xl p-6 border border-indigo-500/10 bg-gradient-to-br from-indigo-950 via-slate-900 to-blue-950 text-white shadow-xl shadow-indigo-950/20">
+    <div class="absolute -right-7 -bottom-8 opacity-10">
+      <i data-lucide="sparkles" class="w-44 h-44"></i>
+    </div>
+
+    <div class="relative z-10">
+      <span class="bg-indigo-500/20 text-indigo-200 text-[9px] font-extrabold px-2 py-1 rounded-md uppercase tracking-wider border border-indigo-500/30 inline-flex items-center gap-1">
+        <i data-lucide="zap" class="w-3 h-3"></i> Insight AI
+      </span>
+
+      <h3 class="text-xl font-extrabold mt-3 tracking-tight">Produttività studio <span class="text-indigo-300">+18%</span></h3>
+      <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">Il sistema segnala un miglioramento costante nella preparazione. Consigliato ripasso mirato sui moduli con performance più debole.</p>
+
+      <div class="mt-4 pt-4 border-t border-white/10 flex items-center justify-between">
+        <div>
+          <p class="text-[9px] text-slate-400 uppercase font-bold">Media stimata</p>
+          <p class="text-sm font-bold">27.4 / 30</p>
+        </div>
+
+        <button onclick="nav('studio', 'AI Studio')" class="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold px-4 py-2 rounded-xl flex items-center gap-1 transition">
+          Apri Studio <i data-lucide="arrow-right" class="w-3 h-3"></i>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <section class="card p-5 bg-gradient-to-br from-blue-700 to-indigo-800 text-white relative overflow-hidden cursor-pointer group" onclick="openQuiz()">
+    <div class="relative z-10">
+      <span class="bg-white/20 text-[9px] font-extrabold px-2 py-1 rounded-md uppercase tracking-wider">Orientamento</span>
+      <h3 class="text-lg font-bold mt-2">Personalizza la tua carriera</h3>
+      <p class="text-xs opacity-85 mt-1 max-w-[260px]">Scopri il percorso più coerente con interessi, competenze e obiettivi professionali.</p>
+
+      <button class="mt-4 bg-white text-blue-950 text-xs font-extrabold px-5 py-2.5 rounded-xl shadow-md group-hover:scale-105 transition flex items-center gap-1.5">
+        <i data-lucide="play" class="w-3 h-3 fill-current"></i> INIZIA IL QUIZ
+      </button>
+    </div>
+
+    <div class="absolute -right-4 -bottom-4 opacity-10">
+      <i data-lucide="graduation-cap" class="w-32 h-32"></i>
+    </div>
+  </section>
+
+  <section class="space-y-2.5">
+    <div class="flex justify-between items-end px-1">
+      <h2 class="text-sm font-extrabold text-slate-800 uppercase tracking-wider">In aula oggi</h2>
+      <button onclick="nav('orari', 'Orari & Aule')" class="text-xs font-bold text-blue-600 hover:underline">Visualizza orario completo</button>
+    </div>
+
+    <div class="card p-4 border-l-4 border-blue-600">
+      <div class="flex justify-between items-start">
+        <div>
+          <span class="text-[9px] font-extrabold bg-blue-50 text-blue-700 px-2 py-1 rounded uppercase">Corso magistrale</span>
+          <h4 class="font-bold text-slate-800 mt-1 text-base">Corporate Finance</h4>
+          <p class="text-xs text-slate-500 flex items-center gap-1 mt-1">
+            <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-400"></i> Oggi, 14:00 - 16:30
+          </p>
+        </div>
+
+        <div class="text-right">
+          <span class="status-badge bg-slate-100 text-slate-700 font-mono">Aula C112</span>
+          <p class="text-[10px] text-slate-400 mt-1 italic">Edificio Torre</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div id="studio" class="page space-y-4">
+  <section class="card p-5 bg-gradient-to-br from-indigo-950 via-slate-900 to-blue-950 text-white relative overflow-hidden">
+    <div class="absolute -right-8 -bottom-10 opacity-10">
+      <i data-lucide="brain-circuit" class="w-40 h-40"></i>
+    </div>
+    <div class="relative z-10">
+      <span class="text-[9px] font-extrabold bg-indigo-500/20 text-indigo-200 px-2 py-1 rounded uppercase">AI Studio</span>
+      <h2 class="text-xl font-extrabold mt-3">Dispense, domande, flashcards e quiz</h2>
+      <p class="text-xs text-slate-300 mt-1 leading-relaxed">Carica una dispensa PDF, estrai il testo e usa l’assistente per ripassare come in un quaderno intelligente.</p>
+    </div>
+  </section>
+
+  <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+    <button class="tab-btn active text-xs font-bold px-4 py-2 rounded-full border bg-white" data-tab="reader" onclick="setStudyTab('reader')">Dispense</button>
+    <button class="tab-btn text-xs font-bold px-4 py-2 rounded-full border bg-white" data-tab="ask" onclick="setStudyTab('ask')">Interroga AI</button>
+    <button class="tab-btn text-xs font-bold px-4 py-2 rounded-full border bg-white" data-tab="flashcards" onclick="setStudyTab('flashcards')">Flashcards</button>
+    <button class="tab-btn text-xs font-bold px-4 py-2 rounded-full border bg-white" data-tab="quiz" onclick="setStudyTab('quiz')">Quiz</button>
+  </div>
+
+  <div id="study-tab-reader" class="study-tab active space-y-4">
+    <div class="card p-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-4">
+        <div class="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-wider">
+          <i data-lucide="file-text" class="w-4 h-4"></i> Carica PDF dispense
+        </div>
+        <span id="pdf-status" class="text-[10px] bg-slate-50 text-slate-500 px-2 py-1 rounded-full font-bold">Nessun PDF</span>
+      </div>
+
+      <label id="pdf-drop-zone" for="pdf-upload" class="drop-zone rounded-3xl p-6 text-center cursor-pointer block">
+        <div class="w-12 h-12 mx-auto bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center">
+          <i data-lucide="upload-cloud" class="w-6 h-6"></i>
+        </div>
+        <p class="text-sm font-extrabold text-slate-800 mt-3">Carica una dispensa in PDF</p>
+        <p class="text-xs text-slate-500 mt-1">Funziona in locale nel browser. Nessun file viene inviato online.</p>
+        <input id="pdf-upload" type="file" accept="application/pdf" class="hidden" onchange="handlePDFUpload(event)" />
+      </label>
+
+      <div id="pdf-info" class="hidden mt-4 bg-slate-50 border border-slate-100 rounded-2xl p-4">
+        <p class="text-[10px] font-extrabold text-slate-400 uppercase">Documento caricato</p>
+        <p id="pdf-name" class="text-sm font-bold text-slate-800 mt-1"></p>
+        <p id="pdf-pages" class="text-xs text-slate-500 mt-0.5"></p>
+      </div>
+    </div>
+
+    <div class="card p-5">
+      <div class="flex items-center justify-between mb-3">
+        <div>
+          <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Testo dispensa</p>
+          <h3 class="font-extrabold text-slate-800">Anteprima contenuto</h3>
+        </div>
+        <button onclick="loadDemoDispensa()" class="text-[10px] font-extrabold bg-indigo-50 text-indigo-600 px-3 py-2 rounded-xl">Demo</button>
+      </div>
+
+      <div id="document-reader" class="text-slate-600 leading-relaxed space-y-4 text-sm relative select-text max-h-[340px] overflow-y-auto no-scrollbar pr-1">
+        <h3 class="font-extrabold text-lg text-slate-900 border-b pb-1">4.1 Elasticità della domanda al prezzo</h3>
+
+        <p>L'elasticità della domanda al prezzo misura quanto varia la quantità domandata di un bene quando cambia il suo prezzo di mercato.</p>
+
+        <p class="bg-slate-50 p-3 rounded-xl border border-slate-100 font-mono text-xs text-slate-700">
+          ε = (ΔQ / Q) / (ΔP / P)
+        </p>
+
+        <p>Quando il valore assoluto è maggiore di uno, la domanda è elastica. Questo significa che una piccola variazione del prezzo genera una variazione più che proporzionale della quantità acquistata.</p>
+      </div>
+
+      <button onclick="explainFullText()" class="w-full mt-5 bg-indigo-600 text-white text-xs font-extrabold py-3 rounded-xl flex items-center justify-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4"></i> Spiega tutto il documento
+      </button>
+
+      <div id="ai-popover">
+        <button onclick="triggerAIResponse()" class="bg-indigo-600 text-white text-xs font-bold px-3 py-2 rounded-full shadow-xl flex items-center gap-1.5 hover:bg-indigo-700 transition active:scale-95">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Spiega con AI
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div id="study-tab-ask" class="study-tab space-y-4">
+    <div class="card p-5">
+      <div class="flex items-center gap-2 text-indigo-600 text-xs font-bold uppercase tracking-wider mb-3">
+        <i data-lucide="messages-square" class="w-4 h-4"></i> Interroga la dispensa
+      </div>
+
+      <textarea id="ai-question" rows="3" placeholder="Esempio: spiegami l’elasticità della domanda come se dovessi rispondere all’esame..." class="w-full p-4 rounded-2xl bg-slate-50 border border-slate-100 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-600 resize-none"></textarea>
+
+      <button onclick="askDocumentAI()" class="w-full mt-3 bg-slate-900 text-white text-xs font-extrabold py-3 rounded-xl flex items-center justify-center gap-2">
+        <i data-lucide="send" class="w-4 h-4"></i> Chiedi alla dispensa
+      </button>
+
+      <div id="qa-answer" class="hidden mt-4 bg-indigo-50 border border-indigo-100 rounded-2xl p-4 text-sm text-slate-700 leading-relaxed"></div>
+    </div>
+
+    <div class="soft-card p-4">
+      <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Suggerimenti rapidi</p>
+      <div class="grid grid-cols-1 gap-2 mt-3">
+        <button onclick="quickQuestion('Riassumi la dispensa in 5 punti chiave')" class="text-left text-xs font-bold p-3 rounded-xl bg-white border">Riassumi in 5 punti chiave</button>
+        <button onclick="quickQuestion('Fammi una domanda orale da esame su questo argomento')" class="text-left text-xs font-bold p-3 rounded-xl bg-white border">Fammi una domanda orale da esame</button>
+        <button onclick="quickQuestion('Trova i concetti più difficili e spiegali in modo semplice')" class="text-left text-xs font-bold p-3 rounded-xl bg-white border">Spiega i concetti più difficili</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="study-tab-flashcards" class="study-tab space-y-4">
+    <div class="card p-5">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Ripasso attivo</p>
+          <h3 class="font-extrabold text-slate-800">Flashcards generate</h3>
+        </div>
+        <button onclick="generateFlashcards()" class="bg-indigo-600 text-white text-[10px] font-extrabold px-3 py-2 rounded-xl">Genera</button>
+      </div>
+
+      <div id="flashcards-container" class="space-y-4"></div>
+    </div>
+  </div>
+
+  <div id="study-tab-quiz" class="study-tab space-y-4">
+    <div class="card p-5">
+      <div class="flex items-center justify-between gap-3 mb-4">
+        <div>
+          <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Autovalutazione</p>
+          <h3 class="font-extrabold text-slate-800">Quiz dalla dispensa</h3>
+        </div>
+        <button onclick="generateStudyQuiz()" class="bg-indigo-600 text-white text-[10px] font-extrabold px-3 py-2 rounded-xl">Genera</button>
+      </div>
+
+      <div id="study-quiz-container" class="space-y-4"></div>
+    </div>
+  </div>
+</div>
+
+<div id="carriera" class="page space-y-5">
+  <div class="card p-5 flex items-center justify-between">
+    <div>
+      <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Media ponderata</p>
+      <p class="text-3xl font-black liuc-text">28.2</p>
+      <p class="text-[9px] text-green-600 font-bold">Base laurea stimata: 103.4</p>
+    </div>
+
+    <div class="h-12 w-[1px] bg-slate-100"></div>
+
+    <div class="text-right">
+      <p class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Crediti</p>
+      <p class="text-2xl font-black text-slate-700">126 <span class="text-xs font-normal text-slate-400">/ 180</span></p>
+      <div class="w-24 bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden inline-block">
+        <div class="bg-blue-600 h-full rounded-full" style="width:70%"></div>
+      </div>
+    </div>
+  </div>
+
+  <section class="space-y-3">
+    <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider px-1">Libretto e corsi</h3>
+
+    <div class="card p-4 flex justify-between items-center">
+      <div class="flex gap-3 items-center">
+        <div class="w-10 h-10 bg-green-50 text-green-600 rounded-xl flex items-center justify-center">
+          <i data-lucide="award" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-sm font-bold text-slate-800">Marketing Strategico</p>
+          <p class="text-[10px] text-green-600 font-extrabold uppercase">Sostenuto — Voto: 30L</p>
+        </div>
+      </div>
+      <span class="text-xs font-bold text-slate-400 font-mono">6 CFU</span>
+    </div>
+
+    <div class="card p-4 flex justify-between items-center">
+      <div class="flex gap-3 items-center">
+        <div class="w-10 h-10 bg-orange-50 text-orange-600 rounded-xl flex items-center justify-center">
+          <i data-lucide="book-open" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <p class="text-sm font-bold text-slate-800">Diritto Tributario</p>
+          <p class="text-[10px] text-slate-400 font-bold uppercase">Appello disponibile: 22 giugno</p>
+        </div>
+      </div>
+      <button onclick="showToast('Iscrizione completata per Diritto Tributario')" class="bg-blue-600 text-white text-[10px] font-extrabold px-3 py-2 rounded-xl">PRENOTA</button>
+    </div>
+  </section>
+</div>
+
+<div id="orari" class="page space-y-4">
+  <div class="card p-4 bg-gradient-to-br from-blue-700 to-indigo-800 text-white">
+    <p class="text-[10px] font-extrabold uppercase opacity-80">Orari e disponibilità</p>
+    <h2 class="text-lg font-extrabold mt-1">Trova subito aula, piano e stato occupazione</h2>
+    <p class="text-xs opacity-80 mt-1">Filtra per stato, cerca un’aula e tocca una card per vedere i dettagli.</p>
+  </div>
+
+  <div class="relative">
+    <input type="text" id="searchAule" oninput="filterAule()" placeholder="Cerca aula, edificio o piano..." class="w-full p-4 pl-12 rounded-2xl bg-white border border-slate-100 shadow-sm text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+    <div class="absolute left-4 top-4 text-slate-400">
+      <i data-lucide="search" class="w-5 h-5"></i>
+    </div>
+  </div>
+
+  <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1">
+    <button class="chip active text-xs font-bold px-4 py-2 rounded-full border bg-white" data-filter="tutte" onclick="setAulaFilter('tutte')">Tutte</button>
+    <button class="chip text-xs font-bold px-4 py-2 rounded-full border bg-white" data-filter="libera" onclick="setAulaFilter('libera')">Libere</button>
+    <button class="chip text-xs font-bold px-4 py-2 rounded-full border bg-white" data-filter="occupata" onclick="setAulaFilter('occupata')">Occupate</button>
+    <button class="chip text-xs font-bold px-4 py-2 rounded-full border bg-white" data-filter="prenotabile" onclick="setAulaFilter('prenotabile')">Prenotabili</button>
+  </div>
+
+  <section class="space-y-2.5">
+    <div class="flex justify-between items-center px-1">
+      <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider">Disponibilità real-time</h3>
+      <span id="auleCounter" class="text-[10px] font-bold text-slate-400">3 risultati</span>
+    </div>
+
+    <div id="auleList" class="space-y-2.5"></div>
+
+    <div id="aulaDetail" class="hidden card p-5 border border-blue-100">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-[10px] text-slate-400 font-bold uppercase">Dettaglio aula</p>
+          <h3 id="detailName" class="font-extrabold text-lg text-slate-800 mt-1"></h3>
+          <p id="detailInfo" class="text-xs text-slate-500 mt-1"></p>
+        </div>
+        <button onclick="closeAulaDetail()" class="text-slate-400 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 mt-4">
+        <div class="bg-slate-50 rounded-2xl p-3">
+          <p class="text-[9px] uppercase font-bold text-slate-400">Capienza</p>
+          <p id="detailSeats" class="text-sm font-extrabold text-slate-700"></p>
+        </div>
+        <div class="bg-slate-50 rounded-2xl p-3">
+          <p class="text-[9px] uppercase font-bold text-slate-400">Dotazioni</p>
+          <p id="detailTools" class="text-sm font-extrabold text-slate-700"></p>
+        </div>
+      </div>
+
+      <button onclick="showToast('Percorso verso aula visualizzato')" class="w-full mt-4 bg-blue-600 text-white text-xs font-bold py-3 rounded-xl">
+        Mostra percorso
+      </button>
+    </div>
+  </section>
+</div>
+
+<div id="servizi" class="page space-y-5">
+  <section class="card p-5 bg-gradient-to-br from-slate-900 to-blue-950 text-white">
+    <span class="text-[9px] font-extrabold bg-white/15 px-2 py-1 rounded uppercase">Servizi LIUC</span>
+    <h2 class="text-xl font-extrabold mt-3">Uffici, supporto e contatti rapidi</h2>
+    <p class="text-xs text-slate-300 mt-1">Accedi velocemente agli uffici principali e ai servizi utili per la vita universitaria.</p>
+  </section>
+
+  <section class="space-y-3">
+    <h3 class="font-extrabold text-sm text-slate-800 uppercase tracking-wider px-1">Uffici principali</h3>
+
+    <div class="soft-card p-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="p-3 bg-blue-50 text-blue-700 rounded-xl"><i data-lucide="globe-2" class="w-5 h-5"></i></div>
+        <div>
+          <p class="text-sm font-bold text-slate-800">Ufficio International</p>
+          <p class="text-[10px] text-slate-400">Erasmus, exchange, mobilità estera</p>
+        </div>
+      </div>
+      <button onclick="openService('Ufficio International', 'Supporto per Erasmus, programmi exchange, mobilità internazionale, learning agreement e documentazione per periodi all’estero.')" class="bg-slate-50 p-2.5 rounded-xl border text-slate-600">
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="soft-card p-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="p-3 bg-purple-50 text-purple-700 rounded-xl"><i data-lucide="languages" class="w-5 h-5"></i></div>
+        <div>
+          <p class="text-sm font-bold text-slate-800">Centro Linguistico</p>
+          <p class="text-[10px] text-slate-400">Lingue, certificazioni, corsi e test</p>
+        </div>
+      </div>
+      <button onclick="openService('Centro Linguistico', 'Gestione di corsi di lingua, test di livello, certificazioni linguistiche e supporto per attività formative internazionali.')" class="bg-slate-50 p-2.5 rounded-xl border text-slate-600">
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <div class="soft-card p-4 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="p-3 bg-red-50 text-red-600 rounded-xl"><i data-lucide="help-circle" class="w-5 h-5"></i></div>
+        <div>
+          <p class="text-sm font-bold text-slate-800">Segreteria Studenti</p>
+          <p class="text-[10px] text-slate-400">Carriera, tasse, pratiche e certificati</p>
+        </div>
+      </div>
+      <button onclick="openService('Segreteria Studenti', 'Supporto per pratiche amministrative, carriera universitaria, tasse, certificati e iscrizioni agli appelli.')" class="bg-slate-50 p-2.5 rounded-xl border text-slate-600">
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+  </section>
+</div>
+
+</main>
+
+<nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-md bg-white/95 backdrop-blur-md border-t border-slate-100 flex justify-around p-3 z-40 rounded-t-[28px] shadow-2xl shadow-slate-900/20">
+  <button data-page="home" onclick="nav('home', 'Dashboard')" class="nav-item active flex flex-col items-center gap-0.5">
+    <div class="icon-wrapper p-1.5 rounded-xl"><i data-lucide="layout-dashboard" class="w-5 h-5 stroke-[2.5]"></i></div>
+    <span class="text-[9px] font-extrabold uppercase tracking-tight">Home</span>
+  </button>
+
+  <button data-page="studio" onclick="nav('studio', 'AI Studio')" class="nav-item flex flex-col items-center gap-0.5">
+    <div class="icon-wrapper p-1.5 rounded-xl"><i data-lucide="sparkles" class="w-5 h-5 stroke-[2.5]"></i></div>
+    <span class="text-[9px] font-extrabold uppercase tracking-tight">Studio</span>
+  </button>
+
+  <button data-page="carriera" onclick="nav('carriera', 'Carriera SOL')" class="nav-item flex flex-col items-center gap-0.5">
+    <div class="icon-wrapper p-1.5 rounded-xl"><i data-lucide="graduation-cap" class="w-5 h-5 stroke-[2.5]"></i></div>
+    <span class="text-[9px] font-extrabold uppercase tracking-tight">SOL</span>
+  </button>
+
+  <button data-page="orari" onclick="nav('orari', 'Orari & Aule')" class="nav-item flex flex-col items-center gap-0.5">
+    <div class="icon-wrapper p-1.5 rounded-xl"><i data-lucide="calendar" class="w-5 h-5 stroke-[2.5]"></i></div>
+    <span class="text-[9px] font-extrabold uppercase tracking-tight">Orari</span>
+  </button>
+
+  <button data-page="servizi" onclick="nav('servizi', 'Servizi & Uffici')" class="nav-item flex flex-col items-center gap-0.5">
+    <div class="icon-wrapper p-1.5 rounded-xl"><i data-lucide="building-2" class="w-5 h-5 stroke-[2.5]"></i></div>
+    <span class="text-[9px] font-extrabold uppercase tracking-tight">Servizi</span>
+  </button>
+</nav>
+
+<div id="toast" class="fixed bottom-24 left-1/2 -translate-x-1/2 bg-slate-900/95 text-white text-xs font-bold px-5 py-3 rounded-xl opacity-0 transition-opacity duration-300 pointer-events-none z-50 shadow-xl"></div>
+
+<div id="profile-modal" class="modal fixed inset-0 bg-slate-900/60 z-50 p-4 items-center justify-center backdrop-blur-sm">
+  <div class="card w-full max-w-sm p-6 relative">
+    <button onclick="closeProfile()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+
+    <div class="flex items-center gap-4">
+      <img src="https://ui-avatars.com/api/?name=Alice+Cantisani&background=0ea5e9&color=fff&bold=true" class="w-16 h-16 rounded-2xl" alt="Profilo">
+      <div>
+        <h3 class="text-lg font-extrabold text-slate-800">Alice Cantisani</h3>
+        <p class="text-xs text-slate-500">Studentessa LIUC</p>
+        <span class="inline-block mt-1 text-[10px] bg-green-50 text-green-600 font-bold px-2 py-1 rounded-full">Profilo attivo</span>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-2 gap-3 mt-5">
+      <div class="bg-slate-50 rounded-2xl p-3">
+        <p class="text-[9px] uppercase font-bold text-slate-400">Matricola</p>
+        <p class="text-sm font-extrabold text-slate-700">105842</p>
+      </div>
+      <div class="bg-slate-50 rounded-2xl p-3">
+        <p class="text-[9px] uppercase font-bold text-slate-400">Corso</p>
+        <p class="text-sm font-extrabold text-slate-700">Magistrale</p>
+      </div>
+      <div class="bg-slate-50 rounded-2xl p-3">
+        <p class="text-[9px] uppercase font-bold text-slate-400">CFU</p>
+        <p class="text-sm font-extrabold text-slate-700">126 / 180</p>
+      </div>
+      <div class="bg-slate-50 rounded-2xl p-3">
+        <p class="text-[9px] uppercase font-bold text-slate-400">Media</p>
+        <p class="text-sm font-extrabold text-slate-700">28.2</p>
+      </div>
+    </div>
+
+    <div class="mt-5 bg-slate-50 border border-slate-100 rounded-2xl p-4">
+      <p class="text-[10px] font-extrabold text-slate-400 uppercase tracking-wider">Profilo studente</p>
+      <p class="text-sm font-bold text-slate-800 mt-1">Dati sincronizzati dal portale universitario</p>
+      <p class="text-xs text-slate-500 mt-1 leading-relaxed">Questa sezione è solo visualizzabile. Le informazioni personali non sono modificabili dall’app demo.</p>
+    </div>
+  </div>
+</div>
+
+<div id="service-modal" class="modal fixed inset-0 bg-slate-900/60 z-50 p-4 items-center justify-center backdrop-blur-sm">
+  <div class="card w-full max-w-sm p-6 relative">
+    <button onclick="closeService()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+
+    <div class="w-12 h-12 bg-blue-50 text-blue-700 rounded-2xl flex items-center justify-center mb-4">
+      <i data-lucide="building-2" class="w-6 h-6"></i>
+    </div>
+
+    <h3 id="service-title" class="text-lg font-extrabold text-slate-800"></h3>
+    <p id="service-desc" class="text-sm text-slate-500 mt-2 leading-relaxed"></p>
+
+    <div class="mt-5 grid grid-cols-2 gap-3">
+      <button onclick="openTicketForm()" class="bg-blue-600 text-white text-xs font-bold py-3 rounded-xl">Apri ticket</button>
+      <button onclick="showToast('Contatto salvato')" class="bg-slate-100 text-slate-700 text-xs font-bold py-3 rounded-xl">Salva contatto</button>
+    </div>
+  </div>
+</div>
+
+<div id="ticket-modal" class="modal fixed inset-0 bg-slate-900/60 z-[60] p-4 items-center justify-center backdrop-blur-sm">
+  <div class="card w-full max-w-sm p-6 relative">
+    <button onclick="closeTicketForm()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-600">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+
+    <div class="flex items-center gap-2 text-blue-700 mb-4">
+      <i data-lucide="ticket" class="w-5 h-5"></i>
+      <h3 class="text-lg font-extrabold text-slate-800">Nuovo ticket</h3>
+    </div>
+
+    <p class="text-xs text-slate-500 mb-4">Compila la richiesta. Nella demo il ticket viene salvato localmente nel browser.</p>
+
+    <label class="text-[10px] font-extrabold text-slate-400 uppercase">Ufficio</label>
+    <input id="ticket-office" class="w-full mt-1 mb-3 p-3 rounded-xl bg-slate-50 border text-sm" readonly>
+
+    <label class="text-[10px] font-extrabold text-slate-400 uppercase">Oggetto</label>
+    <input id="ticket-subject" placeholder="Esempio: problema iscrizione appello" class="w-full mt-1 mb-3 p-3 rounded-xl bg-white border text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+
+    <label class="text-[10px] font-extrabold text-slate-400 uppercase">Descrizione</label>
+    <textarea id="ticket-message" rows="4" placeholder="Scrivi qui la richiesta..." class="w-full mt-1 p-3 rounded-xl bg-white border text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-600"></textarea>
+
+    <button onclick="submitTicket()" class="w-full mt-4 bg-blue-600 text-white text-xs font-extrabold py-3 rounded-xl">Invia ticket</button>
+  </div>
+</div>
+
+<div id="quiz-modal" class="modal fixed inset-0 bg-slate-900/60 z-50 p-4 items-center justify-center backdrop-blur-sm">
+  <div class="card w-full max-w-sm p-6 relative">
+    <button onclick="closeQuiz()" class="absolute top-4 right-4 text-slate-400">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+
+    <div id="quiz-step-1" class="quiz-step">
+      <span class="text-blue-600 font-extrabold text-[10px] bg-blue-50 px-2 py-1 rounded">PASSO 1 DI 3</span>
+      <h3 class="text-lg font-extrabold text-slate-800 mt-3 mb-4">Quale area ti interessa di più?</h3>
+      <div class="space-y-2">
+        <button onclick="nextStep(2)" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Finanza e mercati</button>
+        <button onclick="nextStep(2)" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Management e strategia</button>
+        <button onclick="nextStep(2)" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">HR e diritto d’impresa</button>
+      </div>
+    </div>
+
+    <div id="quiz-step-2" class="quiz-step hidden">
+      <span class="text-blue-600 font-extrabold text-[10px] bg-blue-50 px-2 py-1 rounded">PASSO 2 DI 3</span>
+      <h3 class="text-lg font-extrabold text-slate-800 mt-3 mb-4">Dove ti immagini?</h3>
+      <div class="space-y-2">
+        <button onclick="nextStep(3)" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Multinazionale</button>
+        <button onclick="nextStep(3)" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Startup</button>
+        <button onclick="nextStep(3)" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Consulenza</button>
+      </div>
+    </div>
+
+    <div id="quiz-step-3" class="quiz-step hidden">
+      <span class="text-blue-600 font-extrabold text-[10px] bg-blue-50 px-2 py-1 rounded">PASSO 3 DI 3</span>
+      <h3 class="text-lg font-extrabold text-slate-800 mt-3 mb-4">Qual è la tua forza?</h3>
+      <div class="space-y-2">
+        <button onclick="finishQuiz()" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Analisi dati</button>
+        <button onclick="finishQuiz()" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Public speaking</button>
+        <button onclick="finishQuiz()" class="w-full p-3.5 text-left border rounded-xl font-bold text-sm">Problem solving</button>
+      </div>
+    </div>
+
+    <div id="quiz-step-result" class="quiz-step hidden text-center space-y-4">
+      <div class="w-12 h-12 bg-green-100 text-green-600 rounded-full flex items-center justify-center mx-auto">
+        <i data-lucide="check" class="w-6 h-6"></i>
+      </div>
+      <h3 class="text-lg font-extrabold text-slate-800">Profilo elaborato</h3>
+      <p class="text-xs text-indigo-600 font-bold uppercase">Consulting & Corporate Strategy</p>
+      <p class="text-xs text-slate-500 leading-relaxed">Il percorso consigliato valorizza strategia, business planning e controllo di gestione.</p>
+      <button onclick="closeQuiz()" class="w-full bg-slate-900 text-white text-xs font-bold py-3 rounded-xl">Chiudi</button>
+    </div>
+  </div>
+</div>
+
+<div id="ai-modal" class="modal fixed inset-0 bg-slate-900/60 z-50 p-4 items-center justify-center backdrop-blur-sm">
+  <div class="card w-full max-w-sm p-6 relative">
+    <button onclick="closeAIModal()" class="absolute top-4 right-4 text-slate-400">
+      <i data-lucide="x" class="w-5 h-5"></i>
+    </button>
+
+    <div class="flex items-center gap-2 text-indigo-600 border-b border-slate-100 pb-3 mb-4">
+      <i data-lucide="sparkles" class="w-5 h-5"></i>
+      <span class="font-extrabold text-base text-slate-900">Spiegazione AI</span>
+    </div>
+
+    <p class="text-[10px] text-slate-400 font-bold uppercase">Testo analizzato</p>
+    <div id="ai-context" class="text-xs italic text-slate-500 border-l-2 border-indigo-500 pl-3 py-1 bg-slate-50 rounded-r-lg mt-2 max-h-28 overflow-y-auto"></div>
+
+    <p class="text-[10px] text-slate-400 font-bold uppercase mt-4">Spiegazione</p>
+    <div id="ai-answer" class="text-xs leading-relaxed text-slate-600 mt-2"></div>
+  </div>
+</div>
+
+<script>
+  if (window.pdfjsLib) {
+    pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+  }
+
+  const aule = [
+    {
+      name: "Aula C112",
+      building: "Edificio Torre",
+      floor: "Piano 1",
+      status: "occupata",
+      seats: "60 posti",
+      tools: "Proiettore",
+      note: "Lezione in corso: Corporate Finance, 14:00 - 16:30"
+    },
+    {
+      name: "Aula C221",
+      building: "Edificio Torre",
+      floor: "Piano 2",
+      status: "libera",
+      seats: "45 posti",
+      tools: "Monitor",
+      note: "Disponibile fino alle 17:00"
+    },
+    {
+      name: "Aula Magna",
+      building: "Edificio Centrale",
+      floor: "Piano Terra",
+      status: "libera",
+      seats: "180 posti",
+      tools: "Audio + video",
+      note: "Adatta a conferenze, eventi e lezioni plenarie"
+    },
+    {
+      name: "Aula Studio B",
+      building: "Biblioteca",
+      floor: "Piano 1",
+      status: "prenotabile",
+      seats: "18 posti",
+      tools: "Prese + Wi-Fi",
+      note: "Prenotabile per lavori di gruppo"
+    }
+  ];
+
+  let currentAulaFilter = "tutte";
+  let selectedText = "";
+  let documentText = "L'elasticità della domanda al prezzo misura quanto varia la quantità domandata di un bene quando cambia il suo prezzo di mercato. ε = (ΔQ / Q) / (ΔP / P). Quando il valore assoluto è maggiore di uno, la domanda è elastica.";
+  let currentServiceTitle = "";
+  const popover = document.getElementById("ai-popover");
+
+  document.addEventListener("DOMContentLoaded", () => {
+    safeCreateIcons();
+    renderAule();
+    setupPdfDropZone();
+    generateFlashcards();
+    generateStudyQuiz();
+  });
+
+  function safeCreateIcons() {
+    if (window.lucide && typeof lucide.createIcons === "function") {
+      lucide.createIcons();
+    }
+  }
+
+  function nav(pageId, title) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+
+    const target = document.getElementById(pageId);
+    if (target) target.classList.add("active");
+
+    document.getElementById("header-title").innerText = title;
+
+    document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+    const navButton = document.querySelector(`.nav-item[data-page="${pageId}"]`);
+    if (navButton) navButton.classList.add("active");
+
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    hideAIPopover();
+    safeCreateIcons();
+  }
+
+  function showToast(msg) {
+    const t = document.getElementById("toast");
+    t.innerText = msg;
+    t.style.opacity = "1";
+    t.classList.remove("pointer-events-none");
+
+    clearTimeout(window.toastTimer);
+    window.toastTimer = setTimeout(() => {
+      t.style.opacity = "0";
+      t.classList.add("pointer-events-none");
+    }, 2300);
+  }
+
+  function openProfile() {
+    document.getElementById("profile-modal").classList.add("show");
+    safeCreateIcons();
+  }
+
+  function closeProfile() {
+    document.getElementById("profile-modal").classList.remove("show");
+  }
+
+  function openService(title, desc) {
+    currentServiceTitle = title;
+    document.getElementById("service-title").innerText = title;
+    document.getElementById("service-desc").innerText = desc;
+    document.getElementById("service-modal").classList.add("show");
+    safeCreateIcons();
+  }
+
+  function closeService() {
+    document.getElementById("service-modal").classList.remove("show");
+  }
+
+  function openTicketForm() {
+    document.getElementById("ticket-office").value = currentServiceTitle || document.getElementById("service-title").innerText || "Servizio LIUC";
+    document.getElementById("ticket-subject").value = "";
+    document.getElementById("ticket-message").value = "";
+    document.getElementById("ticket-modal").classList.add("show");
+    safeCreateIcons();
+  }
+
+  function closeTicketForm() {
+    document.getElementById("ticket-modal").classList.remove("show");
+  }
+
+  function submitTicket() {
+    const office = document.getElementById("ticket-office").value.trim();
+    const subject = document.getElementById("ticket-subject").value.trim();
+    const message = document.getElementById("ticket-message").value.trim();
+
+    if (!subject || !message) {
+      showToast("Completa oggetto e descrizione");
+      return;
+    }
+
+    const ticket = {
+      id: "LIUC-" + Date.now().toString().slice(-6),
+      office,
+      subject,
+      message,
+      createdAt: new Date().toLocaleString("it-IT")
+    };
+
+    const tickets = JSON.parse(localStorage.getItem("liucTickets") || "[]");
+    tickets.unshift(ticket);
+    localStorage.setItem("liucTickets", JSON.stringify(tickets));
+
+    closeTicketForm();
+    closeService();
+    showToast("Ticket inviato: " + ticket.id);
+  }
+
+  function openQuiz() {
+    document.getElementById("quiz-modal").classList.add("show");
+    resetQuiz();
+    safeCreateIcons();
+  }
+
+  function closeQuiz() {
+    document.getElementById("quiz-modal").classList.remove("show");
+  }
+
+  function nextStep(step) {
+    document.querySelectorAll(".quiz-step").forEach(el => el.classList.add("hidden"));
+    document.getElementById("quiz-step-" + step).classList.remove("hidden");
+  }
+
+  function finishQuiz() {
+    document.querySelectorAll(".quiz-step").forEach(el => el.classList.add("hidden"));
+    document.getElementById("quiz-step-result").classList.remove("hidden");
+    safeCreateIcons();
+  }
+
+  function resetQuiz() {
+    document.querySelectorAll(".quiz-step").forEach(el => el.classList.add("hidden"));
+    document.getElementById("quiz-step-1").classList.remove("hidden");
+  }
+
+  function setStudyTab(tab) {
+    document.querySelectorAll(".tab-btn").forEach(btn => {
+      btn.classList.toggle("active", btn.dataset.tab === tab);
+    });
+
+    document.querySelectorAll(".study-tab").forEach(el => el.classList.remove("active"));
+    const target = document.getElementById("study-tab-" + tab);
+    if (target) target.classList.add("active");
+
+    hideAIPopover();
+    safeCreateIcons();
+  }
+
+  function setupPdfDropZone() {
+    const dropZone = document.getElementById("pdf-drop-zone");
+    if (!dropZone) return;
+
+    ["dragenter", "dragover"].forEach(eventName => {
+      dropZone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropZone.classList.add("dragover");
+      });
+    });
+
+    ["dragleave", "drop"].forEach(eventName => {
+      dropZone.addEventListener(eventName, event => {
+        event.preventDefault();
+        dropZone.classList.remove("dragover");
+      });
+    });
+
+    dropZone.addEventListener("drop", event => {
+      const file = event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) processPDFFile(file);
+    });
+  }
+
+  async function handlePDFUpload(event) {
+    const file = event.target.files && event.target.files[0];
+    if (file) processPDFFile(file);
+  }
+
+  async function processPDFFile(file) {
+    if (!file.type.includes("pdf")) {
+      showToast("Carica solo file PDF");
+      return;
+    }
+
+    if (!window.pdfjsLib) {
+      showToast("PDF.js non caricato. Controlla la connessione.");
+      return;
+    }
+
+    document.getElementById("pdf-status").innerText = "Lettura...";
+    document.getElementById("pdf-status").className = "text-[10px] bg-amber-50 text-amber-600 px-2 py-1 rounded-full font-bold";
+
+    try {
+      const buffer = await file.arrayBuffer();
+      const pdf = await pdfjsLib.getDocument({ data: buffer }).promise;
+      let extracted = "";
+
+      for (let pageNumber = 1; pageNumber <= pdf.numPages; pageNumber++) {
+        const page = await pdf.getPage(pageNumber);
+        const content = await page.getTextContent();
+        const pageText = content.items.map(item => item.str).join(" ");
+        extracted += "\n\nPagina " + pageNumber + "\n" + pageText;
+      }
+
+      documentText = cleanText(extracted);
+      updateDocumentReader(documentText);
+
+      document.getElementById("pdf-info").classList.remove("hidden");
+      document.getElementById("pdf-name").innerText = file.name;
+      document.getElementById("pdf-pages").innerText = pdf.numPages + " pagine analizzate";
+      document.getElementById("pdf-status").innerText = "PDF caricato";
+      document.getElementById("pdf-status").className = "text-[10px] bg-green-50 text-green-600 px-2 py-1 rounded-full font-bold";
+
+      generateFlashcards();
+      generateStudyQuiz();
+      showToast("Dispensa caricata e analizzata");
+    } catch (error) {
+      console.error(error);
+      document.getElementById("pdf-status").innerText = "Errore PDF";
+      document.getElementById("pdf-status").className = "text-[10px] bg-red-50 text-red-600 px-2 py-1 rounded-full font-bold";
+      showToast("Impossibile leggere il PDF");
+    }
+  }
+
+  function cleanText(text) {
+    return text
+      .replace(/\s+/g, " ")
+      .replace(/Pagina\s+(\d+)/g, "\n\nPagina $1\n")
+      .trim();
+  }
+
+  function updateDocumentReader(text) {
+    const reader = document.getElementById("document-reader");
+    const preview = text.length > 12000 ? text.slice(0, 12000) + "..." : text;
+    const paragraphs = preview
+      .split(/(?<=[.!?])\s+/)
+      .filter(Boolean)
+      .slice(0, 35)
+      .map(sentence => `<p>${escapeHtml(sentence)}</p>`)
+      .join("");
+
+    reader.innerHTML = `
+      <h3 class="font-extrabold text-lg text-slate-900 border-b pb-1">Dispensa caricata</h3>
+      ${paragraphs || "<p>Non è stato possibile estrarre testo leggibile dal PDF.</p>"}
+    `;
+  }
+
+  function loadDemoDispensa() {
+    documentText = `
+      L'elasticità della domanda al prezzo misura la sensibilità della quantità domandata rispetto a una variazione del prezzo.
+      Se il valore assoluto dell'elasticità è maggiore di uno, la domanda è elastica: una variazione del prezzo produce una variazione più che proporzionale della quantità.
+      Se il valore assoluto è minore di uno, la domanda è rigida: i consumatori reagiscono poco alla variazione di prezzo.
+      In ambito manageriale, l'elasticità aiuta a decidere se aumentare o ridurre il prezzo.
+      Quando la domanda è elastica, un aumento di prezzo può ridurre il ricavo totale.
+      Quando la domanda è rigida, un aumento di prezzo può aumentare il ricavo totale.
+      La formula è elasticità = variazione percentuale della quantità domandata divisa per variazione percentuale del prezzo.
+    `.replace(/\s+/g, " ").trim();
+
+    updateDocumentReader(documentText);
+    document.getElementById("pdf-status").innerText = "Demo attiva";
+    document.getElementById("pdf-status").className = "text-[10px] bg-indigo-50 text-indigo-600 px-2 py-1 rounded-full font-bold";
+    generateFlashcards();
+    generateStudyQuiz();
+    showToast("Dispensa demo caricata");
+  }
+
+  function setAulaFilter(filter) {
+    currentAulaFilter = filter;
+    document.querySelectorAll(".chip").forEach(chip => {
+      chip.classList.toggle("active", chip.dataset.filter === filter);
+    });
+    filterAule();
+  }
+
+  function renderAule() {
+    const list = document.getElementById("auleList");
+    list.innerHTML = "";
+
+    aule.forEach((aula, index) => {
+      const colorClass =
+        aula.status === "libera"
+          ? "bg-green-50 text-green-600 border-green-100"
+          : aula.status === "occupata"
+          ? "bg-red-50 text-red-600 border-red-100"
+          : "bg-blue-50 text-blue-600 border-blue-100";
+
+      const card = document.createElement("div");
+      card.className = "card p-4 flex justify-between items-center aula-item";
+      card.dataset.search = `${aula.name} ${aula.building} ${aula.floor} ${aula.status} ${aula.note}`.toLowerCase();
+      card.dataset.status = aula.status;
+      card.onclick = () => selectAula(index);
+
+      card.innerHTML = `
+        <div class="flex items-center gap-3">
+          <div class="p-2 rounded-xl bg-slate-50 text-slate-600">
+            <i data-lucide="map-pin" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <p class="font-bold text-slate-800 text-sm">${aula.name}</p>
+            <p class="text-[10px] text-slate-400">${aula.building} - ${aula.floor}</p>
+            <p class="text-[10px] text-slate-500 mt-0.5">${aula.note}</p>
+          </div>
+        </div>
+        <span class="status-badge ${colorClass} border">${aula.status}</span>
+      `;
+
+      list.appendChild(card);
+    });
+
+    filterAule();
+    safeCreateIcons();
+  }
+
+  function filterAule() {
+    const val = document.getElementById("searchAule").value.toLowerCase().trim();
+    let count = 0;
+
+    document.querySelectorAll(".aula-item").forEach(item => {
+      const matchesSearch = item.dataset.search.includes(val);
+      const matchesFilter = currentAulaFilter === "tutte" || item.dataset.status === currentAulaFilter;
+      const visible = matchesSearch && matchesFilter;
+
+      item.style.display = visible ? "flex" : "none";
+      if (visible) count++;
+    });
+
+    document.getElementById("auleCounter").innerText = `${count} risultati`;
+  }
+
+  function selectAula(index) {
+    const aula = aule[index];
+
+    document.querySelectorAll(".aula-item").forEach(el => el.classList.remove("selected"));
+    const items = Array.from(document.querySelectorAll(".aula-item"));
+    if (items[index]) items[index].classList.add("selected");
+
+    document.getElementById("detailName").innerText = aula.name;
+    document.getElementById("detailInfo").innerText = `${aula.building} - ${aula.floor}. ${aula.note}`;
+    document.getElementById("detailSeats").innerText = aula.seats;
+    document.getElementById("detailTools").innerText = aula.tools;
+    document.getElementById("aulaDetail").classList.remove("hidden");
+
+    safeCreateIcons();
+  }
+
+  function closeAulaDetail() {
+    document.getElementById("aulaDetail").classList.add("hidden");
+    document.querySelectorAll(".aula-item").forEach(el => el.classList.remove("selected"));
+  }
+
+  function getSelectionText() {
+    const selection = window.getSelection ? window.getSelection() : null;
+    return selection ? selection.toString().trim() : "";
+  }
+
+  function showAIPopoverFromSelection(event) {
+    const reader = document.getElementById("document-reader");
+    const targetInsideReader = event.target && event.target.closest && event.target.closest("#document-reader");
+
+    if (!targetInsideReader) {
+      hideAIPopover();
+      return;
+    }
+
+    selectedText = getSelectionText();
+
+    if (selectedText.length <= 5) {
+      hideAIPopover();
+      return;
+    }
+
+    try {
+      const selection = window.getSelection();
+      const range = selection.rangeCount > 0 ? selection.getRangeAt(0) : null;
+
+      if (!range) return;
+
+      const rect = range.getBoundingClientRect();
+
+      popover.style.display = "block";
+      popover.style.top = `${window.scrollY + rect.top - 48}px`;
+      popover.style.left = `${Math.max(12, window.scrollX + rect.left + rect.width / 2 - 60)}px`;
+    } catch {
+      hideAIPopover();
+    }
+  }
+
+  function hideAIPopover() {
+    if (popover) popover.style.display = "none";
+  }
+
+  document.addEventListener("mouseup", showAIPopoverFromSelection);
+  document.addEventListener("touchend", function(event) {
+    setTimeout(() => showAIPopoverFromSelection(event), 250);
+  });
+
+  document.addEventListener("click", function(event) {
+    if (!event.target.closest("#ai-popover") && !event.target.closest("#document-reader")) {
+      hideAIPopover();
+    }
+  });
+
+  function explainFullText() {
+    const readerText = document.getElementById("document-reader").innerText.replace(/\s+/g, " ").trim();
+    selectedText = documentText && documentText.length > 40 ? documentText : readerText;
+    triggerAIResponse();
+  }
+
+  function triggerAIResponse() {
+    const context = selectedText || "Elasticità della domanda al prezzo";
+
+    document.getElementById("ai-modal").classList.add("show");
+    document.getElementById("ai-context").innerText = context.length > 900 ? context.slice(0, 900) + "..." : context;
+    hideAIPopover();
+
+    document.getElementById("ai-answer").innerHTML = `
+      <div class="flex items-center gap-2 text-indigo-600 font-medium">
+        <span class="w-2 h-2 bg-indigo-600 rounded-full animate-ping"></span>
+        Elaborazione in corso...
+      </div>
+    `;
+
+    setTimeout(() => {
+      document.getElementById("ai-answer").innerHTML = generateAIExplanation(context);
+      safeCreateIcons();
+    }, 650);
+  }
+
+  function generateAIExplanation(text) {
+    const source = cleanText(text || documentText || "");
+    const sentences = source
+      .split(/(?<=[.!?])\s+/)
+      .map(sentence => sentence.trim())
+      .filter(sentence => sentence.length > 25);
+
+    const keySentences = sentences.slice(0, 6);
+    const keywords = extractKeywords(source, 6);
+
+    if (source.length < 40) {
+      return `
+        <p class="mb-2">Non ho abbastanza testo per generare una spiegazione coerente.</p>
+        <p>Carica un PDF leggibile oppure seleziona un paragrafo più lungo della dispensa.</p>
+      `;
+    }
+
+    return `
+      <p class="mb-2"><strong>Idea centrale:</strong> ${escapeHtml(buildCentralIdea(source, keySentences))}</p>
+      <p class="mb-2"><strong>Spiegazione semplice:</strong> ${escapeHtml(buildSimpleExplanation(keySentences))}</p>
+      <p class="mb-2"><strong>Concetti chiave da ricordare:</strong> ${escapeHtml(keywords.join(", ") || "concetti principali del testo selezionato")}.</p>
+      <div class="bg-indigo-50 border border-indigo-100 rounded-xl p-3 mt-3">
+        <p class="text-[10px] uppercase font-extrabold text-indigo-600 mb-1">Come dirlo all’esame</p>
+        <p>${escapeHtml(buildExamAnswer(keySentences))}</p>
+      </div>
+    `;
+  }
+
+  function extractKeywords(text, limit = 6) {
+    const stopwords = new Set([
+      "della","delle","degli","dello","alla","alle","agli","allo","nella","nelle","negli","nello",
+      "con","per","tra","fra","sono","come","anche","dopo","prima","quindi","questo","questa",
+      "questi","queste","viene","vengono","essere","avere","anni","euro","circa","oltre",
+      "azienda","aziende","caso","pagina","italiani","italiana","italiano","s.p.a"
+    ]);
+
+    const words = text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, " ")
+      .split(/\s+/)
+      .filter(word => word.length > 4 && !stopwords.has(word));
+
+    const frequency = {};
+    words.forEach(word => frequency[word] = (frequency[word] || 0) + 1);
+
+    return Object.entries(frequency)
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, limit)
+      .map(([word]) => word);
+  }
+
+  function buildCentralIdea(source, sentences) {
+    const firstUseful = sentences.find(sentence => {
+      const lower = sentence.toLowerCase();
+      return !lower.startsWith("pagina") && sentence.length > 45;
+    });
+
+    if (!firstUseful) return source.slice(0, 180) + (source.length > 180 ? "..." : "");
+
+    return firstUseful.length > 260 ? firstUseful.slice(0, 260) + "..." : firstUseful;
+  }
+
+  function buildSimpleExplanation(sentences) {
+    if (!sentences.length) return "Il testo presenta un tema che va ricondotto ai suoi elementi principali e alle conseguenze operative.";
+
+    const compact = sentences.slice(0, 3).join(" ");
+    return compact.length > 420 ? compact.slice(0, 420) + "..." : compact;
+  }
+
+  function buildExamAnswer(sentences) {
+    const useful = sentences.slice(0, 4).join(" ");
+    if (!useful) {
+      return "Partirei dalla definizione del tema, poi spiegherei quali elementi lo compongono e perché è rilevante nel caso analizzato.";
+    }
+
+    const answer = "Nel testo emerge che " + useful.charAt(0).toLowerCase() + useful.slice(1);
+    return answer.length > 520 ? answer.slice(0, 520) + "..." : answer;
+  }
+
+  function closeAIModal() {
+    document.getElementById("ai-modal").classList.remove("show");
+    if (window.getSelection) window.getSelection().removeAllRanges();
+  }
+
+  function askDocumentAI() {
+    const question = document.getElementById("ai-question").value.trim();
+    if (!question) {
+      showToast("Scrivi una domanda");
+      return;
+    }
+
+    const answerBox = document.getElementById("qa-answer");
+    answerBox.classList.remove("hidden");
+    answerBox.innerHTML = `
+      <div class="flex items-center gap-2 text-indigo-600 font-bold">
+        <span class="w-2 h-2 bg-indigo-600 rounded-full animate-ping"></span>
+        Sto interrogando la dispensa...
+      </div>
+    `;
+
+    setTimeout(() => {
+      answerBox.innerHTML = buildDocumentAnswer(question);
+      safeCreateIcons();
+    }, 650);
+  }
+
+  function quickQuestion(question) {
+    document.getElementById("ai-question").value = question;
+    setStudyTab("ask");
+    askDocumentAI();
+  }
+
+  function buildDocumentAnswer(question) {
+    const text = documentText || "";
+    const lowerQuestion = question.toLowerCase();
+    const keywords = lowerQuestion.split(/\s+/).filter(w => w.length > 4);
+    const sentences = text.split(/(?<=[.!?])\s+/).filter(Boolean);
+
+    let relevant = sentences.filter(sentence =>
+      keywords.some(keyword => sentence.toLowerCase().includes(keyword))
+    ).slice(0, 4);
+
+    if (relevant.length === 0) {
+      relevant = sentences
+        .filter(sentence => sentence.length > 35)
+        .slice(0, 4);
+    }
+
+    if (lowerQuestion.includes("riassumi") || lowerQuestion.includes("punti")) {
+      const points = extractKeyPoints(text, 5);
+      return `
+        <p class="font-extrabold text-slate-800 mb-2">Riassunto operativo della dispensa</p>
+        <ol class="list-decimal pl-5 space-y-1">
+          ${points.map(point => `<li>${escapeHtml(point)}</li>`).join("")}
+        </ol>
+      `;
+    }
+
+    if (lowerQuestion.includes("domanda orale") || lowerQuestion.includes("esame")) {
+      return `
+        <p class="font-extrabold text-slate-800 mb-2">Domanda orale possibile</p>
+        <p class="mb-3">Spiega il concetto centrale della dispensa e chiarisci come può essere applicato in una decisione manageriale o in un esercizio.</p>
+        <p class="font-extrabold text-slate-800 mb-2">Traccia per rispondere</p>
+        <p>${escapeHtml(relevant.join(" "))}</p>
+      `;
+    }
+
+    return `
+      <p class="font-extrabold text-slate-800 mb-2">Risposta basata sulla dispensa</p>
+      <p class="mb-3">${escapeHtml(relevant.join(" "))}</p>
+      <div class="bg-white border border-indigo-100 rounded-xl p-3">
+        <p class="text-[10px] uppercase font-extrabold text-indigo-600 mb-1">Come dirlo all’esame</p>
+        <p>Il punto centrale è collegare la definizione teorica al suo significato operativo, mostrando perché il concetto aiuta a interpretare dati, scelte o comportamenti.</p>
+      </div>
+    `;
+  }
+
+  function extractKeyPoints(text, count) {
+    const sentences = text
+      .split(/(?<=[.!?])\s+/)
+      .map(s => s.trim())
+      .filter(s => s.length > 35);
+
+    const unique = [];
+    sentences.forEach(sentence => {
+      const normalized = sentence.toLowerCase().slice(0, 50);
+      if (!unique.some(item => item.toLowerCase().slice(0, 50) === normalized)) {
+        unique.push(sentence);
+      }
+    });
+
+    const fallback = [
+      "Individua la definizione principale del concetto.",
+      "Collega il concetto al suo uso operativo.",
+      "Prepara un esempio concreto da esame.",
+      "Distingui il caso generale dalle eccezioni.",
+      "Chiudi con una conseguenza manageriale o applicativa."
+    ];
+
+    return unique.slice(0, count).concat(fallback).slice(0, count);
+  }
+
+  function generateFlashcards() {
+    const container = document.getElementById("flashcards-container");
+    const points = extractKeyPoints(documentText || "", 4);
+
+    const cards = points.map((point, index) => {
+      const shortQuestion = buildFlashcardQuestion(point, index);
+      return `
+        <div class="flashcard" onclick="this.classList.toggle('flipped')">
+          <div class="flashcard-inner">
+            <div class="flashcard-face flashcard-front">
+              <p class="text-[10px] font-extrabold text-indigo-600 uppercase tracking-wider mb-2">Domanda ${index + 1}</p>
+              <h4 class="text-lg font-extrabold text-slate-800 leading-tight">${escapeHtml(shortQuestion)}</h4>
+              <p class="text-[10px] text-slate-400 mt-4">Tocca per vedere la risposta</p>
+            </div>
+            <div class="flashcard-face flashcard-back">
+              <p class="text-[10px] font-extrabold text-cyan-600 uppercase tracking-wider mb-2">Risposta</p>
+              <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(point)}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.innerHTML = cards;
+  }
+
+  function buildFlashcardQuestion(point, index) {
+    const templates = [
+      "Qual è il concetto centrale?",
+      "Come lo spiegheresti all’esame?",
+      "Qual è l’effetto pratico?",
+      "Quale esempio potresti usare?"
+    ];
+
+    if (point.toLowerCase().includes("elasticità")) return "Che cosa indica l’elasticità della domanda?";
+    if (point.toLowerCase().includes("prezzo")) return "Che relazione c’è tra prezzo e quantità domandata?";
+    return templates[index % templates.length];
+  }
+
+  function generateStudyQuiz() {
+    const container = document.getElementById("study-quiz-container");
+    const points = extractKeyPoints(documentText || "", 3);
+
+    const quizItems = points.map((point, index) => {
+      const correct = escapeHtml(point.slice(0, 95) + (point.length > 95 ? "..." : ""));
+      return `
+        <div class="bg-slate-50 border border-slate-100 rounded-2xl p-4">
+          <p class="text-[10px] font-extrabold text-slate-400 uppercase mb-2">Domanda ${index + 1}</p>
+          <h4 class="font-extrabold text-slate-800 text-sm mb-3">${escapeHtml(buildQuizQuestion(point, index))}</h4>
+          <div class="space-y-2">
+            <button onclick="checkStudyAnswer(this, true)" class="quiz-answer w-full text-left p-3 rounded-xl bg-white border text-xs font-bold">${correct}</button>
+            <button onclick="checkStudyAnswer(this, false)" class="quiz-answer w-full text-left p-3 rounded-xl bg-white border text-xs font-bold">È un concetto marginale senza effetti pratici.</button>
+            <button onclick="checkStudyAnswer(this, false)" class="quiz-answer w-full text-left p-3 rounded-xl bg-white border text-xs font-bold">È sempre valido nello stesso modo, senza eccezioni.</button>
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    container.innerHTML = quizItems;
+  }
+
+  function buildQuizQuestion(point, index) {
+    if (point.toLowerCase().includes("elasticità")) return "Quale affermazione descrive meglio l’elasticità?";
+    if (point.toLowerCase().includes("prezzo")) return "Quale affermazione collega meglio prezzo e comportamento del consumatore?";
+    return "Quale affermazione riprende correttamente il contenuto della dispensa?";
+  }
+
+  function checkStudyAnswer(button, isCorrect) {
+    const siblings = button.parentElement.querySelectorAll(".quiz-answer");
+    siblings.forEach(btn => {
+      btn.disabled = true;
+      btn.classList.remove("bg-green-50", "bg-red-50", "border-green-300", "border-red-300", "text-green-700", "text-red-700");
+    });
+
+    if (isCorrect) {
+      button.classList.add("bg-green-50", "border-green-300", "text-green-700");
+      showToast("Risposta corretta");
+    } else {
+      button.classList.add("bg-red-50", "border-red-300", "text-red-700");
+      showToast("Risposta da rivedere");
+    }
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement("div");
+    div.innerText = text;
+    return div.innerHTML;
+  }
+</script>
+
+</body>
+</html>
